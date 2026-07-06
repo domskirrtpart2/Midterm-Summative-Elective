@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Water Billing Statement System</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    background: #eef3f7;
+    margin: 0;
+    padding: 30px;
+    color: #222;
+  }
+  .container {
+    max-width: 480px;
+    margin: 0 auto;
+    background: #fff;
+    padding: 25px 30px;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+  h1 {
+    text-align: center;
+    color: #0b5394;
+    font-size: 22px;
+    margin-bottom: 20px;
+  }
+  label {
+    display: block;
+    margin-top: 12px;
+    font-weight: bold;
+    font-size: 14px;
+  }
+  input, select {
+    width: 100%;
+    padding: 8px;
+    margin-top: 5px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 14px;
+  }
+  button {
+    width: 100%;
+    margin-top: 20px;
+    padding: 10px;
+    background: #0b5394;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    font-size: 15px;
+    cursor: pointer;
+  }
+  button:hover { background: #073d6e; }
+  #error {
+    color: #c0392b;
+    font-size: 13px;
+    margin-top: 8px;
+    min-height: 15px;
+  }
+  #statement {
+    margin-top: 25px;
+    border-top: 2px dashed #999;
+    padding-top: 15px;
+    display: none;
+  }
+  #statement table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  #statement td {
+    padding: 6px 4px;
+    border-bottom: 1px solid #eee;
+  }
+  #statement td:last-child { text-align: right; }
+  .total-row td {
+    font-weight: bold;
+    font-size: 16px;
+    border-top: 2px solid #333;
+    color: #0b5394;
+  }
+  #status {
+    text-align: center;
+    font-size: 12px;
+    margin-top: 10px;
+    color: #666;
+  }
+  #txCount {
+    text-align: center;
+    font-size: 12px;
+    margin-top: 4px;
+    color: #0b5394;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Water Billing Statement System</h1>
+
+  <label for="name">Customer Name</label>
+  <input type="text" id="name" placeholder="Chris Brown">
+
+  <label for="accountNo">Account Number</label>
+  <input type="text" id="accountNo" placeholder="e.g. 2026-0001">
+
+  <label for="consumption">Water Consumption (Cubic Meter)</label>
+  <input type="number" id="consumption" placeholder="e.g. 35">
+
+  <label for="custType">Customer Type</label>
+  <select id="custType">
+    <option value="regular">Regular</option>
+    <option value="senior">Senior Citizen</option>
+    <option value="solo">Solo Parent</option>
+  </select>
+
+  <div id="error"></div>
+
+  <button onclick="generateBill()">Generate Billing Statement</button>
+  <div id="status"></div>
+  <div id="txCount">Transactions generated: 0</div>
+
+  <div id="statement">
+    <table id="statementTable"></table>
+  </div>
+</div>
+
+<script>
+
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxZ6OTLhkdzV1DauKi1BtS3y6qWoU2_MK11kDfqqWq4cjkd1mDUAGVNUryqrzqiquFgVg/exec";
+
+
+let transactionCount = 0;
+
+
+function getRatePerCubicMeter(cubicMeters) {
+  
+  if (cubicMeters >= 1 && cubicMeters <= 20) {
+    return 25.00;
+  } else if (cubicMeters >= 21 && cubicMeters <= 40) {
+    return 35.00;
+  } else if (cubicMeters >= 41 && cubicMeters <= 60) {
+    return 45.00;
+  } else {
+    return 60.00; // Above 60
+  }
+}
+
+
+function getDiscountRate(custType) {
+  
+  switch (custType) {
+    case "regular":
+      return 0;
+    case "senior":
+      return 0.25;
+    case "solo":
+      return 0.15;
+    default:
+      return 0;
+  }
+}
+
+
+function validateInputs(name, accountNo, consumption) {
+  if (name === "" || accountNo === "") {
+    return "Please fill in customer name and account number.";
+  }
+  if (isNaN(consumption)) {
+    return "Water consumption must be a valid number.";
+  }
+  if (consumption <= 0) {
+    return "Water consumption must be greater than zero.";
+  }
+  return ""; 
+}
+
+
+function generateBill() {
+  const name = document.getElementById("name").value.trim();
+  const accountNo = document.getElementById("accountNo").value.trim();
+  const consumption = parseFloat(document.getElementById("consumption").value);
+  const custType = document.getElementById("custType").value;
+  const errorDiv = document.getElementById("error");
+  const statusDiv = document.getElementById("status");
+  const statementDiv = document.getElementById("statement");
+
+  statusDiv.textContent = "";
+  errorDiv.textContent = "";
+  statementDiv.style.display = "none";
+
+  
+  const errorMsg = validateInputs(name, accountNo, consumption);
+  if (errorMsg !== "") {
+    errorDiv.textContent = errorMsg;
+    return;
+  }
+
+ 
+  let totalAmount = 0;
+  for (let m = 1; m <= consumption; m++) {
+    const rate = getRatePerCubicMeter(m);
+    totalAmount += rate;
+  }
+
+  const discountRate = getDiscountRate(custType);
+  const discountAmount = totalAmount * discountRate;
+  const finalAmount = totalAmount - discountAmount;
+
+  
+  transactionCount++;
+  document.getElementById("txCount").textContent =
+    "Transactions generated: " + transactionCount;
+
+  const custTypeLabel = {
+    regular: "Regular",
+    senior: "Senior Citizen",
+    solo: "Solo Parent"
+  }[custType];
+
+  const billData = {
+    name: name,
+    accountNo: accountNo,
+    custType: custTypeLabel,
+    consumption: consumption,
+    baseAmount: totalAmount.toFixed(2),
+    discountRate: (discountRate * 100).toFixed(0) + "%",
+    discountAmount: discountAmount.toFixed(2),
+    total: finalAmount.toFixed(2),
+    transactionNo: transactionCount,
+    dateGenerated: new Date().toLocaleString()
+  };
+
+  displayStatement(billData);
+  sendToGoogleSheet(billData, statusDiv);
+}
+
+
+function displayStatement(bill) {
+  const table = document.getElementById("statementTable");
+  table.innerHTML = ""; // clear previous content
+
+  const rows = [
+    ["Transaction No.", bill.transactionNo],
+    ["Date Generated", bill.dateGenerated],
+    ["Customer Name", bill.name],
+    ["Account Number", bill.accountNo],
+    ["Customer Type", bill.custType],
+    ["Consumption", bill.consumption + " m³"],
+    ["Base Amount", "₱" + bill.baseAmount],
+    ["Discount (" + bill.discountRate + ")", "-₱" + bill.discountAmount]
+  ];
+
+  
+  for (let i = 0; i < rows.length; i++) {
+    const tr = document.createElement("tr");
+    const tdLabel = document.createElement("td");
+    const tdValue = document.createElement("td");
+    tdLabel.textContent = rows[i][0];
+    tdValue.textContent = rows[i][1];
+    tr.appendChild(tdLabel);
+    tr.appendChild(tdValue);
+    table.appendChild(tr);
+  }
+
+  const totalRow = document.createElement("tr");
+  totalRow.className = "total-row";
+  const totalLabel = document.createElement("td");
+  const totalValue = document.createElement("td");
+  totalLabel.textContent = "TOTAL AMOUNT DUE";
+  totalValue.textContent = "₱" + bill.total;
+  totalRow.appendChild(totalLabel);
+  totalRow.appendChild(totalValue);
+  table.appendChild(totalRow);
+
+  document.getElementById("statement").style.display = "block";
+}
+
+
+function sendToGoogleSheet(bill, statusDiv) {
+  statusDiv.textContent = "Saving transaction...";
+
+  fetch(SCRIPT_URL, {
+    method: "POST",
+    mode: "no-cors", 
+    headers: {
+      "Content-Type": "text/plain;charset=utf-8"
+    },
+    body: JSON.stringify(bill)
+  })
+  .then(() => {
+    statusDiv.textContent = "✔ Transaction recorded successfully.";
+  })
+  .catch((err) => {
+    statusDiv.textContent = "⚠ Could not save transaction. Check connection.";
+    console.error(err);
+  });
+}
+</script>
+
+</body>
+</html>
